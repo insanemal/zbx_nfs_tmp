@@ -1,0 +1,61 @@
+zabbix_export:
+  version: '7.0'
+  template_groups:
+    - uuid: 846977d1dfed4968bc5f8bdb363285bc
+      name: 'Templates/Operating systems'
+  templates:
+    - uuid: 91411160cc2043adb4dddee8e115db61
+      template: 'SystemD by Zabbix Agent'
+      name: 'SystemD by Zabbix Agent'
+      groups:
+        - name: 'Templates/Operating systems'
+      discovery_rules:
+        - uuid: 1d0b3c94b6b14ce79a2d4dba7c6b91d7
+          name: 'Services Discover'
+          key: 'system.run[systemctl list-units -t service --no-pager --no-legend --plain | awk -F''.service '' ''{print $1}'']'
+          delay: 1h
+          filter:
+            conditions:
+              - macro: '{#SERVICENAME}'
+                value: '{$SYSTEMD.NAME.SERVICE.NOT_MATCHES}'
+                operator: NOT_MATCHES_REGEX
+                formulaid: A
+          item_prototypes:
+            - uuid: 006a505d75424758b6a0cfa862509e60
+              name: 'Service State {#SERVICENAME}'
+              key: 'system.run[systemctl is-active {#SERVICENAME}]'
+              value_type: TEXT
+              trends: '0'
+              tags:
+                - tag: template
+                  value: systemd
+              trigger_prototypes:
+                - uuid: f112e08ada184a99b284bf05bca43d37
+                  expression: 'last(/SystemD by Zabbix Agent/system.run[systemctl is-active {#SERVICENAME}])<>"{$SYSTEMD.ACTIVESTATE.SERVICE.MATCHES}"'
+                  name: 'Service {#SERVICENAME} not running'
+                  opdata: '{ITEM.LASTVALUE1}'
+                  priority: WARNING
+                  tags:
+                    - tag: template
+                      value: systemd
+          lld_macro_paths:
+            - lld_macro: '{#SERVICENAME}'
+              path: $..Service.first()
+          preprocessing:
+            - type: JAVASCRIPT
+              parameters:
+                - |
+                  const items = "Service\n" + value;
+                  
+                  return items
+            - type: CSV_TO_JSON
+              parameters:
+                - ','
+                - '"'
+                - '1'
+      tags:
+        - tag: template
+          value: systemd
+      macros:
+        - macro: '{$SYSTEMD.ACTIVESTATE.SERVICE.MATCHES}'
+          value: active
